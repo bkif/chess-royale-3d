@@ -1,15 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Color, PieceSymbol } from 'chess.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   Bot,
+  ChevronDown,
+  ChevronUp,
   Crown,
   Film,
   Flag,
   RefreshCw,
   RotateCcw,
-  Shield,
+  ScrollText,
   Swords,
   Trophy,
   User,
@@ -17,7 +19,8 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { getCharacterById } from '../../assets/registry';
+import { CHARACTER_REGISTRY, getCharacterById } from '../../assets/registry';
+import { ChessBoard2D } from '../chess2d/ChessBoard2D';
 import { TIME_CONTROLS, useChessStore } from '../../engine/chessStore';
 
 const PIECE_UNICODE: Record<Color, Record<PieceSymbol, string>> = {
@@ -74,15 +77,15 @@ function PlayerBanner({
 
   return (
     <div
-      className={`pointer-events-auto flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border backdrop-blur-xl transition ${
+      className={`pointer-events-auto w-full max-w-[min(60vh,520px)] xl:max-w-[min(64vh,560px)] flex items-center justify-between gap-3 px-3 py-2 rounded-xl border backdrop-blur-xl transition ${
         isActive
-          ? 'bg-slate-900/90 border-cyan-400/70 shadow-[0_0_24px_rgba(34,211,238,0.22)]'
-          : 'bg-slate-950/75 border-white/10'
+          ? 'bg-slate-900/92 border-cyan-400/75 shadow-[0_0_24px_rgba(34,211,238,0.22)]'
+          : 'bg-slate-950/78 border-white/10'
       }`}
     >
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0">
         <div
-          className="relative w-10 h-10 rounded-lg flex items-center justify-center shrink-0 border border-white/20"
+          className="relative w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border border-white/20"
           style={{
             background:
               color === 'w'
@@ -90,9 +93,9 @@ function PlayerBanner({
                 : 'linear-gradient(135deg, #1e1b4b, #9333ea)',
           }}
         >
-          {isBot ? <Bot className="w-5 h-5 text-white" /> : <User className="w-5 h-5 text-white" />}
+          {isBot ? <Bot className="w-4 h-4 text-white" /> : <User className="w-4 h-4 text-white" />}
           <span
-            className={`absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full border-2 border-slate-950 ${
+            className={`absolute -bottom-1 -right-1 w-3 h-3 rounded-full border-2 border-slate-950 ${
               color === 'w' ? 'bg-white' : 'bg-slate-900'
             }`}
           />
@@ -100,14 +103,14 @@ function PlayerBanner({
 
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="font-display font-bold text-sm tracking-wide text-white truncate">
+            <span className="font-display font-bold text-xs sm:text-sm tracking-wide text-white truncate">
               {name}
             </span>
-            <span className="font-mono-clock text-[11px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300 font-semibold">
+            <span className="font-mono-clock text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300 font-semibold">
               {elo}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 text-xs text-slate-400 min-h-[18px]">
+          <div className="flex items-center gap-1 text-xs text-slate-400 min-h-[16px]">
             {capturedPieces.length > 0 ? (
               <div className="flex items-center flex-wrap leading-none text-sm text-slate-200">
                 {capturedPieces.map((p, idx) => (
@@ -130,7 +133,7 @@ function PlayerBanner({
 
       {/* Digital Chess Clock */}
       <div
-        className={`px-3.5 py-1.5 rounded-lg font-mono-clock font-bold text-lg sm:text-xl tracking-wider border shrink-0 transition ${
+        className={`px-3 py-1 rounded-lg font-mono-clock font-bold text-base sm:text-lg tracking-wider border shrink-0 transition ${
           isActive
             ? lowTime
               ? 'bg-rose-600/90 border-rose-300 text-white animate-pulse shadow-[0_0_20px_rgba(244,63,94,0.65)]'
@@ -178,8 +181,15 @@ export function MatchHUD() {
   const rematch = useChessStore((s) => s.rematch);
   const returnToLobby = useChessStore((s) => s.returnToLobby);
 
+  const [historyOpen, setHistoryOpen] = useState(true);
   const historyScrollRef = useRef<HTMLDivElement>(null);
+
   const activeChar = getCharacterById(selectedCharacterId);
+  const opponentChar = useMemo(() => {
+    return (
+      CHARACTER_REGISTRY.find((c) => c.id !== selectedCharacterId) ?? CHARACTER_REGISTRY[1]
+    );
+  }, [selectedCharacterId]);
   const tcConfig = TIME_CONTROLS[timeControl];
 
   useEffect(() => {
@@ -188,7 +198,6 @@ export function MatchHUD() {
     }
   }, [history.length]);
 
-  // Group SAN moves into rows [moveNumber, whiteMove, blackMove?]
   const pairedMoves: Array<{
     moveNumber: number;
     white?: (typeof history)[number];
@@ -219,7 +228,7 @@ export function MatchHUD() {
       ? {
           name: playerName,
           elo: playerElo,
-          subtitle: `${activeChar.name} • Blancs`,
+          subtitle: `${activeChar.name} (3D) • Blancs`,
           color: 'w' as Color,
           clockMs: clocks.w,
           isActive: matchStatus === 'PLAYING' && turn === 'w',
@@ -231,7 +240,7 @@ export function MatchHUD() {
       : {
           name: blackPlayerName,
           elo: blackPlayerElo,
-          subtitle: gameMode === 'AI' ? 'Minimax Alpha-Bêta • Noirs' : 'Pass-and-Play • Noirs',
+          subtitle: `${opponentChar.name} (3D) • ${gameMode === 'AI' ? 'IA' : 'Local'}`,
           color: 'b' as Color,
           clockMs: clocks.b,
           isActive: matchStatus === 'PLAYING' && turn === 'b',
@@ -241,13 +250,17 @@ export function MatchHUD() {
           accentColor: '#c084fc',
         };
 
+  // Gently fade/recede the 2D board during dramatic 3D character special cutscenes
+  const isCinematicSpotlight =
+    activeSpecialAnimation !== null &&
+    (cinematicsEnabled || activeSpecialAnimation.trigger === 'checkmate');
+
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 sm:p-5">
+    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-3 sm:p-4">
       {/* SPECIAL ANIMATION FLASH & KINETIC CALLOUT BANNER */}
       <AnimatePresence>
         {activeSpecialAnimation && (
           <>
-            {/* Impact edge flash */}
             <motion.div
               key={`${activeSpecialAnimation.id}-flash`}
               initial={{ opacity: 0.72 }}
@@ -260,19 +273,18 @@ export function MatchHUD() {
               }}
             />
 
-            {/* Esport Callout Banner */}
             <motion.div
               key={activeSpecialAnimation.id}
-              initial={{ opacity: 0, scale: 1.35, y: -18 }}
+              initial={{ opacity: 0, scale: 1.32, y: -18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: -10 }}
               transition={{ duration: 0.22 }}
-              className="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-40 text-center"
+              className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-40 text-center"
             >
               <div
-                className="fn-skew px-7 py-2.5 rounded-lg border-2 backdrop-blur-md shadow-2xl"
+                className="fn-skew px-7 py-2 rounded-lg border-2 backdrop-blur-md shadow-2xl"
                 style={{
-                  backgroundColor: 'rgba(7, 10, 24, 0.86)',
+                  backgroundColor: 'rgba(7, 10, 24, 0.88)',
                   borderColor: activeSpecialAnimation.preset.flashColor,
                   boxShadow: `0 0 36px ${activeSpecialAnimation.preset.flashColor}66`,
                 }}
@@ -282,7 +294,10 @@ export function MatchHUD() {
                     className="text-[10px] font-display font-bold tracking-[0.34em] uppercase"
                     style={{ color: activeSpecialAnimation.preset.flashColor }}
                   >
-                    {activeSpecialAnimation.preset.sublabel} • {activeSpecialAnimation.san}
+                    {activeSpecialAnimation.actorColor === 'w'
+                      ? activeChar.name
+                      : opponentChar.name}{' '}
+                    • {activeSpecialAnimation.san}
                   </div>
                   <div className="font-display font-extrabold italic text-2xl sm:text-4xl tracking-wider text-white">
                     {activeSpecialAnimation.preset.label}
@@ -294,198 +309,228 @@ export function MatchHUD() {
         )}
       </AnimatePresence>
 
-      {/* MAIN RESPONSIVE LAYOUT: LEFT/CENTER PLAYFIELD BANNERS + RIGHT CHESS.COM PANEL */}
-      <div className="flex-1 flex flex-col lg:flex-row justify-between gap-3 min-h-0">
-        {/* Left/Center Column: Top & Bottom Player Banners + Quick Top Bar */}
-        <div className="flex-1 flex flex-col justify-between min-w-0">
-          {/* Top Bar + Top Player Banner */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 max-w-2xl">
-            <div className="pointer-events-auto flex items-center gap-2">
-              <button
-                type="button"
-                onClick={returnToLobby}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-950/80 hover:bg-slate-800 border border-white/15 text-xs font-display font-bold tracking-wider text-slate-200 backdrop-blur-md transition cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4 text-cyan-300" />
-                <span>LOBBY</span>
-              </button>
+      {/* COMPACT TOP ACTION BAR */}
+      <header className="pointer-events-auto flex items-center justify-between gap-2 z-30">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={returnToLobby}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950/82 hover:bg-slate-800 border border-white/15 text-xs font-display font-bold tracking-wider text-slate-200 backdrop-blur-md transition cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 text-cyan-300" />
+            <span>LOBBY</span>
+          </button>
 
-              <button
-                type="button"
-                onClick={toggleCinematics}
-                title="Activer ou désactiver les cinématiques d'animation spéciale"
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-display font-bold tracking-wider backdrop-blur-md transition cursor-pointer ${
-                  cinematicsEnabled
-                    ? 'bg-amber-400/20 border-amber-400/60 text-amber-200'
-                    : 'bg-slate-950/80 border-white/15 text-slate-400'
-                }`}
-              >
-                {cinematicsEnabled ? (
-                  <Film className="w-3.5 h-3.5 text-amber-300" />
-                ) : (
-                  <Zap className="w-3.5 h-3.5 text-cyan-300" />
-                )}
-                <span className="hidden sm:inline">
-                  {cinematicsEnabled ? 'MODE SPECTACLE' : 'MODE RAPIDE'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleBoardFlip}
-                title="Inverser la caméra du plateau"
-                className="p-2 rounded-lg bg-slate-950/80 hover:bg-slate-800 border border-white/15 text-slate-200 backdrop-blur-md transition cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4 text-cyan-300" />
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleMute}
-                title="Audio ON/OFF"
-                className="p-2 rounded-lg bg-slate-950/80 hover:bg-slate-800 border border-white/15 text-slate-200 backdrop-blur-md transition cursor-pointer"
-              >
-                {soundMuted ? (
-                  <VolumeX className="w-4 h-4 text-rose-400" />
-                ) : (
-                  <Volume2 className="w-4 h-4 text-cyan-300" />
-                )}
-              </button>
-            </div>
-
-            <div className="w-full sm:w-80">
-              <PlayerBanner {...getPlayerProps(topColor)} />
-            </div>
-          </div>
-
-          {/* Bottom Player Banner + Live Turn Indicator */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 max-w-2xl mt-auto">
-            <div className="w-full sm:w-80">
-              <PlayerBanner {...getPlayerProps(bottomColor)} />
-            </div>
-
-            {matchStatus === 'PLAYING' && (
-              <div className="pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-950/75 border border-white/10 backdrop-blur-md self-start sm:self-end">
-                <span
-                  className={`w-2.5 h-2.5 rounded-full ${
-                    inCheck
-                      ? 'bg-rose-500 animate-ping'
-                      : turn === 'w'
-                        ? 'bg-white'
-                        : 'bg-purple-400'
-                  }`}
-                />
-                <span className="font-display text-xs font-bold tracking-wider text-slate-200">
-                  {isBotThinking
-                    ? 'IA EN RÉFLEXION...'
-                    : inCheck
-                      ? `ÉCHEC ! TRAIT AUX ${turn === 'w' ? 'BLANCS' : 'NOIRS'}`
-                      : `TRAIT AUX ${turn === 'w' ? 'BLANCS' : 'NOIRS'}`}
-                </span>
-              </div>
+          <button
+            type="button"
+            onClick={toggleCinematics}
+            title="Activer ou désactiver les gros plans 3D lors des animations spéciales"
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-display font-bold tracking-wider backdrop-blur-md transition cursor-pointer ${
+              cinematicsEnabled
+                ? 'bg-amber-400/20 border-amber-400/60 text-amber-200'
+                : 'bg-slate-950/82 border-white/15 text-slate-400'
+            }`}
+          >
+            {cinematicsEnabled ? (
+              <Film className="w-3.5 h-3.5 text-amber-300" />
+            ) : (
+              <Zap className="w-3.5 h-3.5 text-cyan-300" />
             )}
+            <span className="hidden md:inline">
+              {cinematicsEnabled ? 'MODE SPECTACLE 3D' : 'MODE RAPIDE'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleBoardFlip}
+            title="Retourner le plateau 2D"
+            className="p-1.5 rounded-lg bg-slate-950/82 hover:bg-slate-800 border border-white/15 text-slate-200 backdrop-blur-md transition cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4 text-cyan-300" />
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleMute}
+            title="Audio ON/OFF"
+            className="p-1.5 rounded-lg bg-slate-950/82 hover:bg-slate-800 border border-white/15 text-slate-200 backdrop-blur-md transition cursor-pointer"
+          >
+            {soundMuted ? (
+              <VolumeX className="w-4 h-4 text-rose-400" />
+            ) : (
+              <Volume2 className="w-4 h-4 text-cyan-300" />
+            )}
+          </button>
+        </div>
+
+        {/* Live Turn & Mode Pill */}
+        <div className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-slate-950/82 border border-white/10 backdrop-blur-md">
+          <Swords className="w-3.5 h-3.5 text-amber-400" />
+          <span className="font-display text-[11px] font-bold tracking-[0.16em] text-slate-300 uppercase">
+            {tcConfig.label}
+          </span>
+          <span className="text-slate-600">•</span>
+          <span
+            className={`w-2 h-2 rounded-full ${
+              inCheck
+                ? 'bg-rose-500 animate-ping'
+                : turn === 'w'
+                  ? 'bg-cyan-300'
+                  : 'bg-purple-400'
+            }`}
+          />
+          <span className="font-display text-[11px] font-bold tracking-wider text-white">
+            {matchStatus !== 'PLAYING'
+              ? 'PARTIE TERMINÉE'
+              : isBotThinking
+                ? 'IA RÉFLÉCHIT...'
+                : inCheck
+                  ? `ÉCHEC ! TRAIT AUX ${turn === 'w' ? 'BLANCS' : 'NOIRS'}`
+                  : `TRAIT AUX ${turn === 'w' ? 'BLANCS' : 'NOIRS'}`}
+          </span>
+        </div>
+
+        {/* Quick Match Actions */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            disabled={matchStatus !== 'PLAYING'}
+            onClick={resignMatch}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 disabled:opacity-35 disabled:cursor-not-allowed border border-rose-400/35 text-[11px] font-display font-bold tracking-wider text-rose-200 backdrop-blur-md transition cursor-pointer"
+          >
+            <Flag className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">ABANDON</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={rematch}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/45 text-[11px] font-display font-bold tracking-wider text-amber-200 backdrop-blur-md transition cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">REVANCHE</span>
+          </button>
+        </div>
+      </header>
+
+      {/* CENTER PLAYABLE 2D CHESSBOARD COLUMN (FLANKED BY LIVE 3D CHAMPIONS ON LEFT & RIGHT) */}
+      <motion.div
+        animate={{
+          opacity: isCinematicSpotlight ? 0.14 : 1,
+          scale: isCinematicSpotlight ? 0.92 : 1,
+        }}
+        transition={{ duration: 0.25 }}
+        className="flex-1 flex flex-col items-center justify-center gap-2 sm:gap-2.5 my-1 min-h-0"
+      >
+        <PlayerBanner {...getPlayerProps(topColor)} />
+        <div className="pointer-events-auto w-full flex items-center justify-center">
+          <ChessBoard2D />
+        </div>
+        <PlayerBanner {...getPlayerProps(bottomColor)} />
+      </motion.div>
+
+      {/* BOTTOM FLANKS: 3D CHAMPION NAMEPLATES + COMPACT SAN NOTATION DRAWER */}
+      <div className="pointer-events-none hidden lg:flex items-end justify-between gap-4">
+        {/* Left 3D Champion Nameplate (White) */}
+        <div
+          className={`px-3.5 py-2 rounded-xl border backdrop-blur-md transition ${
+            turn === 'w' && matchStatus === 'PLAYING'
+              ? 'bg-slate-950/82 border-cyan-400/70 shadow-[0_0_20px_rgba(34,211,238,0.28)]'
+              : 'bg-slate-950/65 border-white/10'
+          }`}
+        >
+          <div className="text-[10px] font-display font-bold tracking-[0.24em] text-cyan-300 uppercase">
+            BLANCS • CHAMPION 3D
+          </div>
+          <div className="font-display font-bold text-sm text-white flex items-center gap-2">
+            <span>{activeChar.name}</span>
+            <span className="text-[10px] text-slate-400 font-normal">{activeChar.title}</span>
           </div>
         </div>
 
-        {/* Right Chess.com-Inspired Tactical Panel */}
-        <aside className="pointer-events-auto w-full lg:w-80 max-h-56 lg:max-h-full bg-slate-950/82 border border-cyan-400/20 rounded-2xl p-3.5 backdrop-blur-xl flex flex-col gap-3 shadow-[0_14px_45px_rgba(0,0,0,0.65)]">
-          {/* Match Header */}
-          <div className="flex items-center justify-between pb-2.5 border-b border-white/10">
-            <div className="flex items-center gap-2">
-              <Swords className="w-4 h-4 text-amber-400" />
-              <div>
-                <div className="font-display font-bold text-xs tracking-[0.16em] text-white uppercase">
-                  {gameMode === 'AI' ? '1V1 CLASSIQUE VS IA' : '1V1 LOCAL'}
-                </div>
-                <div className="text-[10px] text-slate-400">
-                  {tcConfig.label} • FIDE Validé
-                </div>
-              </div>
-            </div>
-            <span className="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/30 font-mono-clock text-[11px] font-bold text-cyan-300">
-              {history.length} coups
-            </span>
-          </div>
+        {/* Right 3D Champion Nameplate + Compact Collapsible SAN Log */}
+        <div className="pointer-events-auto flex flex-col items-end gap-2 w-72">
+          <div className="w-full rounded-xl bg-slate-950/82 border border-white/15 backdrop-blur-xl overflow-hidden shadow-xl">
+            <button
+              type="button"
+              onClick={() => setHistoryOpen((prev) => !prev)}
+              className="w-full flex items-center justify-between px-3 py-2 hover:bg-white/5 transition cursor-pointer"
+            >
+              <span className="flex items-center gap-1.5 font-display font-bold text-[11px] tracking-[0.18em] text-slate-200 uppercase">
+                <ScrollText className="w-3.5 h-3.5 text-cyan-300" />
+                <span>HISTORIQUE SAN ({history.length})</span>
+              </span>
+              {historyOpen ? (
+                <ChevronDown className="w-4 h-4 text-slate-400" />
+              ) : (
+                <ChevronUp className="w-4 h-4 text-slate-400" />
+              )}
+            </button>
 
-          {/* Scrollable SAN Notation History */}
-          <div
-            ref={historyScrollRef}
-            className="flex-1 overflow-y-auto gaming-scroll pr-1 min-h-[72px]"
-          >
-            {pairedMoves.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center py-6 text-slate-500">
-                <Shield className="w-7 h-7 mb-1.5 opacity-40" />
-                <p className="text-xs font-display tracking-wider">
-                  CLIQUEZ SUR UNE PIÈCE BLANCHE POUR OUVRIR LA PARTIE
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-1 font-mono-clock text-xs">
-                {pairedMoves.map((row) => (
-                  <div
-                    key={row.moveNumber}
-                    className="grid grid-cols-[36px_1fr_1fr] items-center px-2 py-1 rounded bg-white/[0.03] hover:bg-white/[0.06]"
-                  >
-                    <span className="text-slate-500">{row.moveNumber}.</span>
-                    <span
-                      className={`font-semibold ${
-                        row.white?.isCheckmate
-                          ? 'text-amber-300'
-                          : row.white?.isCheck
-                            ? 'text-rose-400'
-                            : 'text-slate-100'
-                      }`}
-                    >
-                      {row.white?.san ?? ''}
-                    </span>
-                    <span
-                      className={`font-semibold ${
-                        row.black?.isCheckmate
-                          ? 'text-amber-300'
-                          : row.black?.isCheck
-                            ? 'text-rose-400'
-                            : 'text-slate-300'
-                      }`}
-                    >
-                      {row.black?.san ?? ''}
-                    </span>
+            {historyOpen && (
+              <div
+                ref={historyScrollRef}
+                className="max-h-32 overflow-y-auto gaming-scroll px-2.5 pb-2.5 border-t border-white/10"
+              >
+                {pairedMoves.length === 0 ? (
+                  <p className="text-[11px] text-slate-500 text-center py-3 font-display tracking-wider">
+                    JOUEZ UN COUP SUR LE PLATEAU 2D
+                  </p>
+                ) : (
+                  <div className="space-y-0.5 pt-1.5 font-mono-clock text-xs">
+                    {pairedMoves.map((row) => (
+                      <div
+                        key={row.moveNumber}
+                        className="grid grid-cols-[30px_1fr_1fr] items-center px-1.5 py-0.5 rounded bg-white/[0.03]"
+                      >
+                        <span className="text-slate-500">{row.moveNumber}.</span>
+                        <span
+                          className={`font-semibold ${
+                            row.white?.isCheckmate
+                              ? 'text-amber-300'
+                              : row.white?.isCheck
+                                ? 'text-rose-400'
+                                : 'text-slate-100'
+                          }`}
+                        >
+                          {row.white?.san ?? ''}
+                        </span>
+                        <span
+                          className={`font-semibold ${
+                            row.black?.isCheckmate
+                              ? 'text-amber-300'
+                              : row.black?.isCheck
+                                ? 'text-rose-400'
+                                : 'text-slate-300'
+                          }`}
+                        >
+                          {row.black?.san ?? ''}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
             )}
           </div>
 
-          {/* Action Buttons: Resign, Rematch, Return to Lobby */}
-          <div className="pt-2.5 border-t border-white/10 grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              disabled={matchStatus !== 'PLAYING'}
-              onClick={resignMatch}
-              className="flex items-center justify-center gap-1 py-2 px-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 disabled:opacity-35 disabled:cursor-not-allowed border border-rose-400/35 text-[11px] font-display font-bold tracking-wider text-rose-200 transition cursor-pointer"
-            >
-              <Flag className="w-3.5 h-3.5" />
-              <span>ABANDON</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={rematch}
-              className="flex items-center justify-center gap-1 py-2 px-2 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/45 text-[11px] font-display font-bold tracking-wider text-amber-200 transition cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>REVANCHE</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={returnToLobby}
-              className="flex items-center justify-center gap-1 py-2 px-2 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-display font-bold tracking-wider text-white transition cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>LOBBY</span>
-            </button>
+          <div
+            className={`px-3.5 py-2 rounded-xl border backdrop-blur-md transition text-right ${
+              turn === 'b' && matchStatus === 'PLAYING'
+                ? 'bg-slate-950/82 border-fuchsia-400/70 shadow-[0_0_20px_rgba(232,121,249,0.28)]'
+                : 'bg-slate-950/65 border-white/10'
+            }`}
+          >
+            <div className="text-[10px] font-display font-bold tracking-[0.24em] text-fuchsia-300 uppercase">
+              NOIRS • CHAMPION 3D
+            </div>
+            <div className="font-display font-bold text-sm text-white flex items-center justify-end gap-2">
+              <span className="text-[10px] text-slate-400 font-normal">{opponentChar.title}</span>
+              <span>{opponentChar.name}</span>
+            </div>
           </div>
-        </aside>
+        </div>
       </div>
 
       {/* PAWN PROMOTION MODAL */}
