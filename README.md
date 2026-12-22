@@ -45,15 +45,17 @@ public/
 
 src/
 ├── assets/
-│   └── registry.ts     # Registre typé central (personnages, pièces, plateaux, animations spéciales)
+│   └── registry.ts     # Registre typé central (personnages 3D, thèmes plateau 2D, skins pièces, animations spéciales)
 ├── components/
+│   ├── chess2d/
+│   │   └── ChessBoard2D.tsx          # Plateau d'échecs 2D interactif (clic + drag & drop, SVG vectoriels)
 │   ├── hud/
 │   │   ├── LobbyHUD.tsx
 │   │   └── MatchHUD.tsx
 │   └── three/
-│       ├── ChessPieceMesh.tsx
+│       ├── ChessPieceMesh.tsx        # Pièces 3D utilisées pour la cinématique d'intro
 │       ├── CustomModelLoader.tsx     # Chargeur générique useGLTF + useAnimations + fallback auto
-│       └── ProceduralCharacter.tsx   # Avatars 3D procéduraux (idle/ready/move/capture/victory/defeat/emote)
+│       └── ProceduralCharacter.tsx   # Avatars joueurs 3D (idle/ready/move/capture/victory/defeat/emote)
 ├── engine/
 │   ├── botAI.ts                      # Adversaire IA minimax alpha-bêta (profondeur 2-3)
 │   ├── chessStore.ts                 # Store Zustand (INTRO -> LOBBY -> MATCH, pendules, SAN, file SFX/VFX)
@@ -62,7 +64,7 @@ src/
 └── scenes/
     ├── IntroEditScene.tsx            # Intro cinématique 5 plans + Bloom/ChromaticAberration + skip
     ├── FortniteLobbyScene.tsx        # Lobby 3D sur piédestaux, rim-lights, rotation souris, casier
-    └── MatchArenaScene.tsx           # Arène 1v1 3D, raycasting fiable par case, pièces et VFX spéciaux
+    └── MatchArenaScene.tsx           # Arène hybride : match 2D au centre + joueurs 3D temps réel sur les flancs
 ```
 
 ---
